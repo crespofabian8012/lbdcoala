@@ -1,0 +1,8 @@
+build/
+*.class
+*.log
+*.trees
+*.state
+.DS_Store
+.idea/
+*.iml

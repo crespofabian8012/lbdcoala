@@ -1,0 +1,24 @@
+<package name='lbdcoala' version='1.0.0'>
+    <!-- lbdcoala: Limit Birth-Death (LBD) coalescent tree prior, GT16 diploid
+         genotype model and GT16 error model for single-cell cancer data -->
+    <depends on='BEAST.base' atleast='2.7.6'/>
+    <depends on='BEAST.app' atleast='2.7.6'/>
+
+    <!-- data type for 16-state phased diploid genotypes -->
+    <service type="beast.base.evolution.datatype.DataType">
+        <provider classname="lbdcoala.beast.evolution.datatype.NucleotideDiploid16"/>
+    </service>
+
+    <!-- every class that can be named in a BEAST XML file -->
+    <service type="beast.base.core.BEASTInterface">
+        <provider classname="lbdcoala.beast.evolution.datatype.NucleotideDiploid16"/>
+        <provider classname="lbdcoala.beast.evolution.substitutionmodel.GT16"/>
+        <provider classname="lbdcoala.beast.evolution.errormodel.ErrorModel"/>
+        <provider classname="lbdcoala.beast.evolution.errormodel.GT16ErrorModel"/>
+        <provider classname="lbdcoala.beast.evolution.likelihood.TreeLikelihoodWithError"/>
+        <provider classname="lbdcoala.beast.evolution.likelihood.TreeLikelihoodWithErrorFast"/>
+        <provider classname="lbdcoala.beast.evolution.populationfunction.LimitBirthDeathApproximation"/>
+        <provider classname="lbdcoala.beast.evolution.treeprior.BirthDeathCoalescentTreePrior"/>
+    </service>
+
+</package>

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Build file for the lbdcoala BEAST 2.7 package.
+
+  Usage (from this folder):
+    ant -Dbeast.lib="/Applications/BEAST 2.7.7/lib"  dist     build the package zip
+    ant -Dbeast.lib=... -Djunit.jar=/path/junit-4.13.2.jar \
+        -Dhamcrest.jar=/path/hamcrest-core-1.3.jar      test     run the unit tests
+    ant -Dbeast.lib=... install                                    install for this user
+
+  beast.lib is the lib folder of a BEAST 2.7 installation: it contains
+  launcher.jar and packages/BEAST.base.jar.
+-->
+<project name="lbdcoala" default="dist" basedir=".">
+
+    <property name="version" value="1.0.0"/>
+    <property name="pkg" value="lbdcoala"/>
+
+    <!-- default BEAST location on macOS; override with -Dbeast.lib=... -->
+    <property name="beast.lib" value="/Applications/BEAST 2.7.7/lib"/>
+
+    <property name="src" location="src/main/java"/>
+    <property name="test.src" location="src/test/java"/>
+    <property name="build" location="build"/>
+    <property name="classes" location="${build}/classes"/>
+    <property name="test.classes" location="${build}/test-classes"/>
+    <property name="dist" location="${build}/dist"/>
+    <property name="pkgdir" location="${build}/package/${pkg}"/>
+
+    <path id="beast.classpath">
+        <pathelement location="${beast.lib}/packages/BEAST.base.jar"/>
+        <pathelement location="${beast.lib}/packages/BEAST.app.jar"/>
+        <pathelement location="${beast.lib}/launcher.jar"/>
+    </path>
+
+    <target name="check-beast">
+        <available file="${beast.lib}/packages/BEAST.base.jar" property="beast.found"/>
+        <fail unless="beast.found"
+              message="BEAST.base.jar not found in ${beast.lib}/packages. Run ant with -Dbeast.lib=/path/to/BEAST/lib"/>
+    </target>
+
+    <target name="clean">
+        <delete dir="${build}"/>
+    </target>
+
+    <target name="compile" depends="check-beast">
+        <mkdir dir="${classes}"/>
+        <javac srcdir="${src}" destdir="${classes}" release="17" encoding="UTF-8"
+               includeantruntime="false" debug="true">
+            <classpath refid="beast.classpath"/>
+        </javac>
+    </target>
+
+    <target name="test" depends="compile">
+        <fail unless="junit.jar" message="Set -Djunit.jar=/path/to/junit-4.13.2.jar (and -Dhamcrest.jar=...)"/>
+        <mkdir dir="${test.classes}"/>
+        <path id="test.classpath">
+            <pathelement location="${classes}"/>
+            <pathelement location="${test.classes}"/>
+            <path refid="beast.classpath"/>
+            <pathelement location="${junit.jar}"/>
+            <pathelement location="${hamcrest.jar}"/>
+        </path>
+        <javac srcdir="${test.src}" destdir="${test.classes}" release="17" encoding="UTF-8"
+               includeantruntime="false">
+            <classpath refid="test.classpath"/>
+        </javac>
+        <java classname="org.junit.runner.JUnitCore" fork="true" failonerror="true">
+            <classpath refid="test.classpath"/>
+            <sysproperty key="lbdcoala.version.files"
+                         value="${beast.lib}/packages/BEAST.base.version.xml${path.separator}${basedir}/version.xml"/>
+            <arg value="lbdcoala.beast.evolution.substitutionmodel.GT16Test"/>
+            <arg value="lbdcoala.beast.evolution.errormodel.GT16ErrorModelTest"/>
+            <arg value="lbdcoala.beast.evolution.populationfunction.LimitBirthDeathApproximationTest"/>
+            <arg value="lbdcoala.beast.evolution.treeprior.BirthDeathCoalescentTreePriorTest"/>
+            <arg value="lbdcoala.beast.evolution.likelihood.TreeLikelihoodWithErrorTest"/>
+        </java>
+    </target>
+
+    <!-- package layout expected by the BEAST package manager:
+         version.xml, lib/<pkg>.v<version>.jar, <pkg>.v<version>.src.jar, examples/ -->
+    <target name="dist" depends="compile">
+        <delete dir="${build}/package"/>
+        <mkdir dir="${pkgdir}/lib"/>
+        <mkdir dir="${dist}"/>
+        <jar destfile="${pkgdir}/lib/${pkg}.v${version}.jar" basedir="${classes}"/>
+        <jar destfile="${pkgdir}/${pkg}.v${version}.src.jar">
+            <fileset dir="${src}"/>
+        </jar>
+        <copy file="version.xml" todir="${pkgdir}"/>
+        <copy file="README.md" todir="${pkgdir}" failonerror="false"/>
+        <copy file="LICENSE" todir="${pkgdir}" failonerror="false"/>
+        <copy todir="${pkgdir}/examples">
+            <fileset dir="examples"/>
+        </copy>
+        <zip destfile="${dist}/${pkg}.v${version}.zip" basedir="${pkgdir}"/>
+        <echo message="Package: ${dist}/${pkg}.v${version}.zip"/>
+    </target>
+
+    <!-- install into the BEAST 2.7 package folder of the current user -->
+    <target name="install" depends="dist">
+        <condition property="beast.user.dir"
+                   value="${user.home}/Library/Application Support/BEAST/2.7">
+            <os family="mac"/>
+        </condition>
+        <condition property="beast.user.dir" value="${user.home}/BEAST/2.7">
+            <os family="windows"/>
+        </condition>
+        <property name="beast.user.dir" value="${user.home}/.beast/2.7"/>
+        <delete dir="${beast.user.dir}/${pkg}"/>
+        <unzip src="${dist}/${pkg}.v${version}.zip" dest="${beast.user.dir}/${pkg}"/>
+        <echo message="Installed in ${beast.user.dir}/${pkg}"/>
+    </target>
+
+</project>

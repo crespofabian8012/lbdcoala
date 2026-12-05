@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+    lbdcoala: Full Limit Birth-Death Coalescent analysis
+    Combines:
+      - GT16 substitution model + GT16 error model (single-cell sequencing data)
+      - LimitBirthDeathApproximation population function (Crespo et al. 2021)
+      - BirthDeathCoalescentTreePrior for time of origin T (Birth-Death prior on T)
+
+    Parameters inferred:
+      Delta   - scaled growth rate (population-scaled net growth rate)
+      T       - time of origin in model time
+      nucRates - 6 GT16 nuclear substitution rates
+      freqs    - 16 genotype equilibrium frequencies
+      delta    - allelic dropout probability
+      epsilon  - sequencing error probability
+
+    popSize is fixed at 0.5, so that the LBD intensity is
+      Lambda(t) = (2/K) log[(a e^{Delta t} + b) / (1 - e^{-Delta (T - t)})],
+    the scaling of the LBD coalescent used by the simulator, the Python library
+    lbdcoal, Stan and SMC^2. The mutation rate (clock rate) is 1, so branch
+    lengths are in units of expected genotype changes per site.
+
+    Data: examples/data/lbd_sim_errors.nex, simulated with lbdcoal under the LBD
+    coalescent (12 cells, Delta = 10, T = 0.4, 600 sites) with 5% allelic dropout
+    and 1% sequencing error per allele.
+
+    Priors:
+      Delta   ~ Exponential(mean 20)
+      T       ~ BirthDeathCoalescentTreePrior(Delta)
+      nucRates ~ Dirichlet(1,2,1,1,2,1)
+      freqs    ~ Dirichlet(3,...,3)
+      delta    ~ Beta(1,2)
+      epsilon  ~ Beta(1,2)
+
+    References:
+      Crespo F., Posada D., Wiuf C. (2021). Theoretical Population Biology.
+      Kozlov A. et al. (2022). CellPhy. Genome Biol 23, 37.
+      Chen K. et al. (2022). Phylonco. Mol Biol Evol 39.
+      Alves J.M. et al. (2025). bioRxiv 2025.11.25.690378.
+-->
+<beast version="2.7"
+       namespace="beast.base.core
+                 :beast.base.inference
+                 :beast.base.inference.parameter
+                 :beast.base.inference.distribution
+                 :beast.base.inference.operator
+                 :beast.base.evolution.alignment
+                 :beast.base.evolution.tree
+                 :beast.base.evolution.tree.coalescent
+                 :beast.base.evolution.operator
+                 :beast.base.evolution.sitemodel
+                 :beast.base.evolution.substitutionmodel
+                 :beast.base.evolution.likelihood
+                 :lbdcoala.beast.evolution.datatype
+                 :lbdcoala.beast.evolution.substitutionmodel
+                 :lbdcoala.beast.evolution.errormodel
+                 :lbdcoala.beast.evolution.likelihood
+                 :lbdcoala.beast.evolution.populationfunction
+                 :lbdcoala.beast.evolution.treeprior"
+       required="BEAST.base v2.7.0:lbdcoala v1.0.0">
+
+    <map name="Beta">beast.base.inference.distribution.Beta</map>
+    <map name="Exponential">beast.base.inference.distribution.Exponential</map>
+    <map name="LogNormal">beast.base.inference.distribution.LogNormalDistributionModel</map>
+    <map name="Gamma">beast.base.inference.distribution.Gamma</map>
+    <map name="Uniform">beast.base.inference.distribution.Uniform</map>
+    <map name="prior">beast.base.inference.distribution.Prior</map>
+    <map name="Dirichlet">beast.base.inference.distribution.Dirichlet</map>
+
+    <!-- ============================================================ -->
+    <!-- DATA: replace with real single-cell diploid genotype data    -->
+    <!-- ============================================================ -->
+    <!-- sequences from examples/data/lbd_sim_errors.nex (inline: BEAST 2.7 Alignment cannot read a file) -->
+    <data id="alignment" spec="Alignment" dataType="nucleotideDiploid16">
+        <sequence taxon="cell00" totalcount="16" value="SSRFMMKFYSKW0KFRAWWKKWWY0RWAWS5M5RKFYYMKMKARKYSK0R0MRRSS0WWKK0000WSYWRMSR5AYRSR0MKRRRR0KFKFW5AKYKF0AMKM00MKS5M0S5MA0SK5SYKSKK5MMAFMFKWKM5MYYW5KFWRWSSR0KAWAWR50AFSRYKR0MF0RMSASMRKW5YYWFKMKMKYRWW0SR5555SSMSR5YKYRYRRY5FSMRRKS5RWRKKYWA5RRRKFFWSMRK5WMMYRR0FMFAMAAFKWWAKMSSYMSKWSW0R00YKSMK5RSRFA0SKMK0YY5SSMRSWY0YRRRFAAKRMWM5RR5FMWAYAKYMYRKSM0KFYKKSKKRS00K0YKRSWMWYYYRSMFYKFMYFMRWAW5MRMFYSKYARAAS5MYYMWRYFK5SSYMY000YSYYKMSYRR5RMRRWWKWMKSKMSYARW5MR5SKFFYK0AR5MYFKSR0RRFSWRY5KAYFSWWYMWFWYFRKF5M50RYWKKS5WK5A0K5YWYKWRKA55RAAAASWRMK5YRWAWSWMYWWRRWSRSMAAYKRYRS5S0RYSFMRRKKWYS5RRASYRYAYMSFFWWWYM5A5RARSMWKRRY5RRR"/>
+        <sequence taxon="cell01" totalcount="16" value="SSRKMMKFYSSWMKFRSWWKAWWYMRWAWS5M5RKFYY5KMKARAMSK0RRMRRSS0WWKWW000WSYWRMSR5AYRSR0MRARRAWKYYFWYAKYYK0A0KM00MKM5M0S5MR0SK5MYKSKAYMYAFMKFWKM5M5YW5KFWAWSMR0KAWAWR50AFSRMKR05FRR55ASMRSR5YYWFKMKMKYRWWRSR55SMS5MSRYYKYRYRRY5FSMR0KSYRFRKRYWA50RRKFF05MRK5YMMYRRWFMFAMAAFKFWAAM5SYMSKWSWMR00YKSMK5RSRFAR5KMK0YY5AAMRSWYMFRRRFAAKRMWMSRR5FMWRYAKYMFRKSM0KFYKKAKKRS00S0YKRSWMWY5WRSMFMKFMYFMR0A055RWWYSKYARAAS5MYYMWRM5K5KAYMY000YSSYKWSYRSMRMRRWWKW0KSKMSYARW5SRMSKKFYA0AW5MYYKYR0RRFSWRY5KSYFMWWMMWFWYK0KF5M500YYKWR5WK5A0K5YRYAWRKA55RRSSWYWRMK5YRWAWSRMYKWR0WSRSMAFYKRYRS5S0RYAFMRRKKFYS50RA5YRYSYMSFFF0WYM5A5RAASWWKRRY5RRW"/>
+        <sequence taxon="cell02" totalcount="16" value="SSRKMMKFYSKW5KFRSWWKAWWY0RWAWS5M5RKFYYMKMKARKYSK0RRMRRSS0WWKWW00WWSYFRMSR5AF0SR00RRRAAWFFYKWYAKYKK0SMKM00MKM550S5MR0SR5AFKSKAYMYAFMKFWKM5M5YW5KFWKWSMR0KAKSWR50AFSRMKR0MARRMKASMRKR5YYWFKMK5KYR0WRSR55SMSSMS0YYKYRYRRYMKSMRRFSYRFRKRY0A50RRKFF0SMRW5WR5YRR0FMFSMAAFKWWAAM55YMSKWSWMR00KKSMK50SRFARSKMK0YYM5SMRSWYMFRRRFAAKRWWMSRR5FMWRYAKYMYRKSM0KFYKKSKKRS00Y0WKRSWMWY5WRSMWMKFYYFMRWA05MRMFYSKYAAAFS5MYYYWRMYK5KAYMY000YSYYKMSYRSMRMRRWWKW0KSKMSYARW5MR5SKYFYKMAR5MYFKYR00RFSWRY5WSYKSWWMMWFWYW0KF5MY00YYKWRYWA5ARK5YRYKWRKA55RRSSW5WR0KYYRWAWSRMYFWRRWSRSMAFYFRYRS5S0RYSFMRRKKWF550RSSKRYSYMSFFWWWY55A5RSRSMWKRRY5RRR"/>
+        <sequence taxon="cell03" totalcount="16" value="SKRRMWFFWSKW5KFSSWWKKWWYWRKAWR5M5RMFFYSYMKASAYSK0RRKRWSS00WKK0Y00WAYWRRS05AYRSR0MARRRRFKF0FWYASYKKMS5KY0WMFM5M0S55RWSKYSYYSYKY5FAFMKFWSM5M55W5WFWSSSSAWKAWMWRYWAKSRMRM0WRRAMSAS5R0W5MYWKFRKMFYRRWRSR555MSSMSRYYKYRYR5Y5KSM0RKSYRRRKKYFA500AKFF0SMRK5WM0YRR0AMFAMAAWWMWAKRWMYMAAWSWMRW0YRK0FSKSRKAKYKMK0YYYSSMRYWYMSRRRFSAKRMMMSRR5FMWRYAFFMYRKYM0RFMSKSKKRSW0M0FSRAWSWYMWFSYFYRFMYWMAWKW50RMWYSRYARMKSMWYYYWSMFK5KAYMY000FSY5KMSYRSMRMRAWWAWRYSKMAYARW5S05SSFFYK0SR5MFFKYR00RFSWWY5KRYFSYWM0WMW5FWKYYYM00KYKWS5WKYA0K5YSYWWRSA55RRARKYWRWFMFRMRWSR0YFWRRWK0MMAFYKWYASMY0RYSFMR0KKWYS50RAKYKYSYMSFFWWWYM5A5ASRSMWKRRY5RR0"/>
+        <sequence taxon="cell04" totalcount="16" value="SKRWMWKFYSKWYKFSSKMKKWWYMRWAWR505RFFYSSKRKRRKYSK0SR00RSS0MWKSWWWMWSYWMRSY5AYRS00MRRRRRYKFWFWYAWYKK0A5KW00MKM5M0SS5RMSKYSYKSKKYMYAF5KFWKM5M5YWSKW0KASKAWKAWAWR5WKKSWMAR0MKRYMSASMA0W5YYMFKMKMKYRRWWS055SWSSMA0AYKYRYRSY5FSMRRKSYR0RKKYWR500RKFF0SMAK5FM05RRWSMFAMAAFMMMAAMYSYMSAWSWMR00FKW0K5RSRYARSKMK0YS5SSMAMWYMSARRWAAKS0WMS0R5FMWRYAKYMYRKYM0YFYKKSKKRSWWM0FSASWMWY5FWSYKYRFMYFMRWAW5YRMWYSAYARWKSSMYYYFKMYK5KAYMYRK0FSYYKMSYRSMRMRRWRKW0K5RMSYARW5SRSSSFF5KRAR5MYFFYR0RAFM0WY5KSYFSWRMMYFSYF0KY5M5MRYWKWR5MAYA0F5YRSWYRSA55RRASKYWRMKMYRWRWSSRMKWARWS05MAFFKRYRSSS0AYSFMR0KKWSS5MRASYKYSY0SFFWW0YM5A5W5RSMFWRR55KRR"/>
+        <sequence taxon="cell05" totalcount="16" value="SFRWR0KFYSKWYKYR5FWKRYWY0RWRASSM5RWFFKSKMKARKY5K0RRWRSSM0MWKKYW0MWSYWMRSM5AYSKRR0R0RRRWKKWFWKSKYKKMA5KM00WK05M0S5MF0SKYSWKSFKYMYAFMYFFKM5WMYMWKFYKRSSA0SAYAWM5MKKSR5KR0MKRWMFASMR0W5SYWYKYKMKYR0WRM055SMWSMSSYFKFRFRSYSFSMRRF5YRMRSKWWA50MRFFFM5MRK5WM0YRR0WMFMMAAFFMWAAMWMYMSAFSWMR00YAKWKSS5MFARSKRK0YY5SSMAMWYMSRARFSAKRRWMSRM5FM0RYAKW0SRSSM0SWYKASMRRSW0M0F5WSWMWY5WFSYFYSFMYWMWWWMYWSMWYSRKAAWKSYMYYYWWWYKSKAWMYM00FS5YKFSYRSMRMRRWWKW0KSKMSYAR0MSRYS5FFWK0AR50YFKYRRRMSSWFF5KSYFSWFMMMFMFF0YYMY500KYKFK5WKKS0RMYAY0WMSAR5RAAARYWSMK0YRWRFFRRYFWARWS05MRFYKRYRSSS0KY5MMA0MRWYS5MRRYAKYS5MSFF0WWYW5RMRSAY00KAFY5RRR"/>
+        <sequence taxon="cell06" totalcount="16" value="SKRWMMKWWMFWYKFKSRMKKWW5MAWAWR5M5RW5FSSKRKRRKFSF0SRWRRSS0MWKKWWW0WSYWMMSYSAY0SR0MRRRRRFKFRFWYAKYKKMA5K000MKM550SM5R0SKYSYMSKKYMYAF5KFKKM5M5Y0SKFMKA5KAWKAFAWR5WKKS0MKR0MKRKMSASMR0W5FYWFKSK0KYRRWWSR55S0SSMARAFKYRYRSY5FS0ARKSYR0RKKYWW50RRKFF0SMSF5F50YRRWSMFAMAAFAMMSAMYSYMSAWSWYR00FKW0F5RSRFARSK0K0YY5SSMAMWY0SRR0WSAKR0WMSRR5FMWRYAKFMMRKY50KFYKKSKKRSWWA0FSRSWMWY5WFSYFYRFMYFMRWSW5M0MWYSKYAR0KSY5YSFFFMYK5KAYMYRR0FSYYKMSYRSMRMRWWWKK0KSK5SYARW5SR5SSFFYK0A05M5FKYR0RRF50WY5KSYFSWRMRMFMYFRKYYM5MKYWFWR5MKYA0K5YRYWFRSA55RAASKYWRMKMYRWRW5R0MFWARWSW5MRFYKRYRS5A0RYSFMR0KKWSR50RASYKYSY0SFFWW0YW5A5RSRSMWWRRYSRRR"/>
+        <sequence taxon="cell07" totalcount="16" value="SSRFMMYFYSKWMYFRAWWAKWWY0RWAWS5M5RFFYYMKMKARFYSK0RRMRRSS0W0KKW000WSYWRMSR5AYRSR0MKR0RRWKFKFWYAKYKK0AMKM000KS5M0A55RRSK5SYASKAYMMAFMAFFKM5M5YW5KFWRWSSR0AAWAWW50AFSRYKR05KRRMSAAMRKW5YYWFKMKMKYRWWRSR55SMSS05RYYKYRYRRY5FSMRRKS5RW0KKYWA5RRRKFF0SMRK5WMMYRR0FMFAMAAFYWWAKM5SYMSKWSWMR00YKSMK5RSRFARSKMK0YY5SSMRSWY0YRRRWAAKRMWM5RR5FMWRYAKYMYRK5M0KFYKA5KKRS00K0SKRSWMWYYWRSMFYKFMYFMRWA05MRMWFSKYARAAS5MYYYWRYYK5KSYMY000YSYYKMSYRSMRMRRWWKWMKSKMYYARW50R5SAFFYK0SR5MYFKSR0RRFSWRY5KSYFSWWYMWFWYFRKF5M50AYWKWS5WK5A0K5YWYKWRKA550RAARSWRMKSYRWAWSWMYWWRRWSRMMAWYKRYRS5S0RYSFMRRKKWYS5RRASYRYSYMSFFWWWYM5A5RARSMWKRRY5RRR"/>
+        <sequence taxon="cell08" totalcount="16" value="SARRM0KFWAAWMKFSYKYKKWWYWRWAWRSM50WFYSAYMKARKYSKRRR0RWAS0RWKKWY0MWSYWRRSM5AYRSR0MRRRRRWKFWFWYKKYKSMS5KM0W5KM5M0S55RWSKYSYKSKSYMYAFMKFWSM5M5YW5WFWKSSSAWKAFSWRY0AKSRMRM0WKRKMSASMR0W5MYWWKRKMKYRRWRSR55SMSSMSAY5K5RYR5Y5YSMRRKSYRARKKFWA500AKFF0SMRK5WM0YRR0KMFAMAAWWMWAK0WSWMAAWSWMR00YRK0KYR5RFAKYFMK0YYSSSMRFWF5YRRAASAKAMWMSWR5FMWRYAFYMYRKYM0RFMSKSYKRSW0M0FSRSWMWYMWFSYFYRFMYFM0WAW5MRMWY5KYARMKSSWYYYWSMYF5KAYMY000FSYYKM5FRSMRMRAWWKW0ASKMAYARW5SW5SAKFYK0AR5WMFYYR0RRFS0WY5KRYFSWWMMWYWYF0KYYMM00KYKYRMWKYA0KSYRYWWRSAY5RRKSKMFRWAMFRWRWSRRYFWRR0F0MMAFYKWYRS5S00YSFMR0KKWYS50RASYKYSYMSFFWFWYM5A5RS0SMWKRRY5RR0"/>
+        <sequence taxon="cell09" totalcount="16" value="SKRWRMKFYSKWYKYR5FWKRFWY0RWRRSSM5RWFFKSKMKARKY5K0RAW0SSSMMWKKYW0MWSYF5RSM5AYSSRRMR0RRRWKKWFYKSKYKSMA5KM00FKM500S5MW0SKYSWKSFAYMYAF0FF0KM5M0YMWKFYKRSSA0KAYAWM5MKKSR5KR0MKRWMFASMR0W5SYWYK5KMKFR0FRMW55SMFSMSSYFKFRFRSYSFSMRRFSYRMRSKWWR505RFFFM5MAK5WM0YRR0WMF0MAAFKMWAAMWMYWSAFSWMR00YAKWKSRSMWARSKRK0YY5SSMA5WYMSRARFSAKRRWMSRM5?5WRYAKW0SRAS50SWYKASM0RSWRM0FSWSWMWF5WFSYFYAFMYWMWFWMYYSMWYSRKAAWKMY5YYYWWWYK5KAYMYM00FS5YFYSYRSMRMRRWWKW0FSKMSYAR0MSRYSSFFWK0AR50YFKYRRRMYSFWF5KSYFAWWRS5FMYF0YYMY500KYSFK5WKKS0RMYAYWWMSAR50AARRYW50KMYRWRFYRKYFWARWS050RFYKRYRSSS0KY5MMR0MRWMS5MRAYAKYSYMSFF0WWYW5RMRSRY00KAFK5RRR"/>
+        <sequence taxon="cell10" totalcount="16" value="SKRWRMKFYSKWYKYR5FWKRYWY0RWRRSSM5RWFFKSKMKARKY5KRRRWRSSS0MWKKYW0MWSYWMRSM5AYSFRRMR0RR0WKKWFWKSKYKKMAMKM00WKM5M0S5MW0SKY?WKSFKYMYAFMYKWKM5M0YMWKFYKRSAARKAYAWR5MKFSRMKRWMKRWMFKSMR0W5S5WYKYKMKYR0WRMW55SMWSMSSYFKYRFRSYSYSMRRFSYRMRSKWWA50MRFFFM5MRK5WM0YRR0WMFMMAAFKMWAAMWMYMSAFSWMR00YAK0KSSSMFARSARKMYY5SSMAMWYMSRARFSAKWRW5ARM5F5WKYRKW0SRSSM0SWYKASMRR5WRMRFSWSWMWY5WFSYFYSFMYWMWWWMYYSMWYSKKAKWKSYMY5YWWW5KSKAYM5M00FS5YKYSWRSMRMRRWWFWRFSKRSYAS0MSRYSSFFFK0AR50YFKYRRRMYSWWF5KSYFSWWMMMFMYF0YYWY500KYRFK5WKKS0RMYAYWWMSRR5RAARR5WSMKMYRWRFYRRYKWARWS05MRFYKRYR5SS0KY5MM00MRWFS5MR?SKFYSYMSFF0WWYW5RMRSRY00KAFY5RRR"/>
+        <sequence taxon="cell11" totalcount="16" value="SKRWMMKFYAFWWKYR5FWKKYWY0RWRRRSM50WFFKSKMKARKY5K0RMWRSSS0MFKKYW0MWSYW0RSM5AYSK0RMS0RRRWKKWFWKKKYKKMA5KM00FKM5M0S5MR0SWYSWKKFR5YYAFYYFWKM5MMYMWKFWKRSSA0KAKA0M5MKKSRMKR0MKRWYFASMR0W5SYWYKYKMKSRRWRMW55S00SMSSYFKFRYRSKSYSMRRKSYRRRSKWWA50RRFFFM50RK5W50YRRMWMFMMAAFKMFAAMWMYMSAFSW0WM0YAK0KSSMMFARKKRK0YY5SSMAMWYMSRARFSAKRRRMSRS5FMWRYAKY0SRSYM0SWYKASSRRSWAM0FSW5WMWY5WFSYFYRFMYFMWWWMYYSMWYSKAAAWKSR5YYY0WWYKSKAYMYM00FS5YKYSYRSMRMRRWWKW0KSKM5YAR0MSRWSSFFYK0KR50KFKYSRR0YSWWF5KSYFSWWSMMYMYF0YYMF5W0KYKFK5WKKA0RMYAYWWMSASSRSARWYWSMKMYAWRFYRAYKWARWS0MMRFYARYRSSSMKY5WMR0YRWYS5MRASAKYSYM5FFWWWYW5SMRSRRMMKAFY5RRA"/>
+    </data>
+
+    <!-- ============================================================ -->
+    <!-- PARAMETERS                                                   -->
+    <!-- ============================================================ -->
+
+    <!-- LBD Coalescent parameters -->
+    <!-- Delta: population-scaled growth rate Δ = N*(λ-μ)/λ, N→∞ -->
+    <parameter id="Delta" lower="0.0"
+               spec="beast.base.inference.parameter.RealParameter">10.0</parameter>
+
+    <!-- T: time of origin in model time (t = physical_time * N/λ); it must start
+         above the height of the initial tree -->
+    <parameter id="T_origin" lower="0.0"
+               spec="beast.base.inference.parameter.RealParameter">1.0</parameter>
+
+    <!-- popSize fixed at 0.5: Lambda(t) = (2/K) log(...) -->
+    <parameter id="lbdPopSize" lower="0.0"
+               spec="beast.base.inference.parameter.RealParameter">0.5</parameter>
+
+    <!-- GT16 substitution model parameters -->
+    <parameter id="nucRates" spec="beast.base.inference.parameter.RealParameter"
+               dimension="6" keys="AC AG AT CG CT GT" lower="0.0">
+        0.0097 0.0638 0.1485 0.2435 0.0725 0.462
+    </parameter>
+
+    <parameter id="freqParameter" lower="0.0" upper="1.0" dimension="16">0.0625</parameter>
+
+    <!-- GT16 error model parameters -->
+    <parameter id="error.delta"   lower="0.0" upper="1.0"
+               spec="beast.base.inference.parameter.RealParameter" name="stateNode">0.1</parameter>
+    <parameter id="error.epsilon" lower="0.0" upper="1.0"
+               spec="beast.base.inference.parameter.RealParameter" name="stateNode">0.01</parameter>
+
+    <!-- ============================================================ -->
+    <!-- MODELS                                                       -->
+    <!-- ============================================================ -->
+
+    <!-- GT16 substitution model -->
+    <input spec='lbdcoala.beast.evolution.substitutionmodel.GT16' id='gt16'>
+        <nucRates idref='nucRates'/>
+        <frequencies frequencies="@freqParameter" id="estimatedFreqs" spec="Frequencies"/>
+    </input>
+
+    <!-- Site model -->
+    <input spec='SiteModel' id="siteModel" gammaCategoryCount='1'>
+        <substModel idref='gt16'/>
+    </input>
+
+    <!-- NucleotideDiploid16 datatype for the error model -->
+    <input id="datatype" spec="lbdcoala.beast.evolution.datatype.NucleotideDiploid16"/>
+
+    <!-- GT16 error model (allelic dropout + sequencing error) -->
+    <input spec='lbdcoala.beast.evolution.errormodel.GT16ErrorModel' id='errorModel'>
+        <delta idref='error.delta'/>
+        <epsilon idref='error.epsilon'/>
+        <datatype idref="datatype"/>
+    </input>
+
+    <!-- Limit Birth-Death population function (M_K approximation) -->
+    <input spec='lbdcoala.beast.evolution.populationfunction.LimitBirthDeathApproximation'
+           id='lbdPopFunc' K="0.8">
+        <scaledGrowthRate idref='Delta'/>
+        <timeOrigin idref='T_origin'/>
+        <popSize idref='lbdPopSize'/>
+    </input>
+
+    <!-- Coalescent tree prior using LBD population function -->
+    <input spec='beast.base.evolution.tree.coalescent.Coalescent' id='coalescent'>
+        <treeIntervals spec='beast.base.evolution.tree.TreeIntervals' id='treeIntervals' tree='@tree'/>
+        <populationModel idref='lbdPopFunc'/>
+    </input>
+
+    <!-- Birth-Death prior on time of origin T | Delta -->
+    <input spec='lbdcoala.beast.evolution.treeprior.BirthDeathCoalescentTreePrior'
+           id='bdPrior'>
+        <scaledGrowthRate idref='Delta'/>
+        <timeOrigin idref='T_origin'/>
+    </input>
+
+    <!-- Tree likelihood with GT16 + error model -->
+    <input spec='lbdcoala.beast.evolution.likelihood.TreeLikelihoodWithErrorFast'
+           id='treeLikelihood' useAmbiguities='true' useTipLikelihoods='true'>
+        <data idref='alignment'/>
+        <tree idref='tree'/>
+        <siteModel idref='siteModel'/>
+        <errorModel idref='errorModel'/>
+    </input>
+
+    <!-- Tree -->
+    <tree id='tree'/>
+    <tree spec='RandomTree' id='coalescentSimulator' initial='@tree' taxa='@alignment'>
+        <populationModel spec='ConstantPopulation'>
+            <popSize spec='beast.base.inference.parameter.RealParameter' value='0.1'/>
+        </populationModel>
+    </tree>
+
+    <!-- ============================================================ -->
+    <!-- MCMC                                                         -->
+    <!-- ============================================================ -->
+    <run spec="MCMC" id="mcmc" chainLength="10000000" preBurnin="100000">
+        <init idref='coalescentSimulator'/>
+
+        <distribution spec='CompoundDistribution' id='posterior'>
+            <distribution id="prior" spec="CompoundDistribution">
+
+                <!-- LBD coalescent prior = Coalescent + BD time-of-origin -->
+                <distribution idref='coalescent'/>
+                <distribution idref='bdPrior'/>
+
+                <!-- Delta ~ Exponential(mean 20) -->
+                <prior id="DeltaPrior" name="distribution" x="@Delta">
+                    <Exponential name="distr" mean="20.0"/>
+                </prior>
+
+                <!-- GT16 priors (Alves et al. 2025) -->
+                <prior id="ratePrior" name="distribution" x="@nucRates">
+                    <distr spec="Dirichlet" alpha="1.0 2.0 1.0 1.0 2.0 1.0"/>
+                </prior>
+                <prior id="frequenciesPrior" name="distribution" x="@freqParameter">
+                    <distr spec="Dirichlet" alpha="3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0"/>
+                </prior>
+                <prior id='deltaPrior' name='distribution' x='@error.delta'>
+                    <Beta name="distr" alpha="1.0" beta="2.0"/>
+                </prior>
+                <prior id='epsilonPrior' name='distribution' x='@error.epsilon'>
+                    <Beta name="distr" alpha="1.0" beta="2.0"/>
+                </prior>
+            </distribution>
+
+            <distribution id='likelihood' idref="treeLikelihood"/>
+        </distribution>
+
+        <!-- LBD coalescent operators -->
+        <operator id='DeltaScaler'   spec='ScaleOperator' scaleFactor='0.75' weight='2' parameter='@Delta'/>
+        <operator id='T_origScaler'  spec='ScaleOperator' scaleFactor='0.75' weight='2' parameter='@T_origin'/>
+        <operator id='upDownDeltaT'  spec='UpDownOperator' scaleFactor='0.75' weight='2'>
+            <up idref='Delta'/>
+            <down idref='T_origin'/>
+        </operator>
+
+        <!-- GT16 + error model operators -->
+        <operator id='nucRateExchanger' spec='DeltaExchangeOperator' weight="2" delta="0.01">
+            <parameter idref="nucRates"/>
+        </operator>
+        <operator id="freqExchanger" spec="DeltaExchangeOperator" weight="2" delta="0.01">
+            <parameter idref="freqParameter"/>
+        </operator>
+        <operator id='errorDeltaScaler'   spec='ScaleOperator' scaleFactor='0.5' weight='1' parameter='@error.delta'/>
+        <operator id='errorEpsilonScaler' spec='ScaleOperator' scaleFactor='0.5' weight='1' parameter='@error.epsilon'/>
+
+        <!-- Tree operators -->
+        <operator id='treeScaler'    spec='ScaleOperator' scaleFactor="0.5" weight="1" tree="@tree"/>
+        <operator id='subtreeSlide'  spec='SubtreeSlide'  weight="5" gaussian="true" size="1.0" tree="@tree"/>
+        <operator id='uniform'       spec='beast.base.evolution.operator.Uniform' weight="10" tree="@tree"/>
+        <operator id='narrow'        spec='Exchange'      isNarrow='true'  weight="1" tree="@tree"/>
+        <operator id='wide'          spec='Exchange'      isNarrow='false' weight="1" tree="@tree"/>
+        <operator id='wilsonBalding' spec='WilsonBalding' weight="1" tree="@tree"/>
+
+        <!-- Loggers -->
+        <logger logEvery="10000" fileName="lbd_with_error_model.$(seed).log">
+            <log idref="treeLikelihood"/>
+            <log idref='Delta'/>
+            <log idref='T_origin'/>
+            <log idref='nucRates'/>
+            <log idref='error.delta'/>
+            <log idref='error.epsilon'/>
+            <log spec='beast.base.evolution.tree.TreeHeightLogger' tree='@tree'/>
+        </logger>
+        <logger logEvery="10000" fileName="lbd_with_error_model.$(seed).trees">
+            <log idref="tree"/>
+        </logger>
+        <logger logEvery="10000">
+            <log idref="treeLikelihood"/>
+            <log idref='Delta'/>
+            <log idref='T_origin'/>
+            <log idref='error.delta'/>
+            <log idref='error.epsilon'/>
+        </logger>
+    </run>
+
+</beast>

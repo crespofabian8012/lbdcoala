@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+    lbdcoala: GT16 substitution model + GT16 error model test
+    Standalone test of the GT16 + error model components (no LBD coalescent).
+    Uses randomly generated GT16 data (16 taxa, 200 sites).
+
+    To run:
+      ~/beast/bin/beast -java examples/test_GT16_error.xml
+
+    Reference:
+      Kozlov A. et al. (2022). CellPhy. Genome Biol 23, 37.
+      Chen K. et al. (2022). Phylonco. Mol Biol Evol 39.
+-->
+<beast version="2.7"
+       namespace="beast.base.core
+                 :beast.base.inference
+                 :beast.base.inference.parameter
+                 :beast.base.inference.distribution
+                 :beast.base.inference.operator
+                 :beast.base.evolution.alignment
+                 :beast.base.evolution.tree
+                 :beast.base.evolution.tree.coalescent
+                 :beast.base.evolution.operator
+                 :beast.base.evolution.sitemodel
+                 :beast.base.evolution.substitutionmodel
+                 :beast.base.evolution.likelihood
+                 :lbdcoala.beast.evolution.datatype
+                 :lbdcoala.beast.evolution.substitutionmodel
+                 :lbdcoala.beast.evolution.errormodel
+                 :lbdcoala.beast.evolution.likelihood"
+       required="BEAST.base v2.7.0:lbdcoala v1.0.0">
+
+    <map name="Beta">beast.base.inference.distribution.Beta</map>
+    <map name="LogNormal">beast.base.inference.distribution.LogNormalDistributionModel</map>
+    <map name="Gamma">beast.base.inference.distribution.Gamma</map>
+    <map name="Uniform">beast.base.inference.distribution.Uniform</map>
+    <map name="prior">beast.base.inference.distribution.Prior</map>
+    <map name="Dirichlet">beast.base.inference.distribution.Dirichlet</map>
+
+    <!-- Diploid GT16 alignment (nucleotideDiploid16 datatype) -->
+    <!-- sequences from examples/data/test_GT16.nex (inline: BEAST 2.7 Alignment cannot read a file) -->
+    <data id="alignment" spec="Alignment" dataType="nucleotideDiploid16">
+        <sequence taxon="Sequence0" totalcount="16" value="5F9975075A28E90A080A17FF020CACF0A3AFF1AAA40F5F306FFFA1DFB08BD570070655F5FD5D00DAC254E050DD5A2F057A4CB5D6B00B7FA78052F00729AB80C7F165FFFB45FD7AFA2507050720745F19DEAF60110FAAF080B7C8DFA9512FC3515809509D"/>
+        <sequence taxon="Sequence1" totalcount="16" value="ACAAFDAB508095A2ACF025FF2FB190C0AF30F1F58AF6DF8860F1E5F7004A0DB805003AF9955E3FE5F643F070DA535F0A587FF59A8784B7AA030AF00BF8E1FFC5759F7AFC82FFD5E8E5FD0F87287AA81FE4AF981D8F00EFF06E8D0F50A58CF281F6CDA25E"/>
+        <sequence taxon="Sequence2" totalcount="16" value="AC59F5AF5008F120ACFA25FF2FB590C0AFF1F0A108C6DC8AA0F5FDD430460DF80D002FF91D5FAF545A43F0F0F9DFACC9587FF5D68784A7A603C9F00F38ED8FC97D9CFDFFA6FF91F8E5CD0F8508786F13A4AF980D8FC0FFF06E55CF10618FC2A1F68D925C"/>
+        <sequence taxon="Sequence3" totalcount="16" value="AC69FD8B5188F102A07425F52FA190C8AFF0F1A108C6DF8853F5ADD7A0450DB80D000AF99D5EAF507E40FF70F5D30C09585FF5D98744B5AA0FCAD0083AED8BCA7D9F7D3C85CF95F4058D0F8FA0786C9FE42F9A1D8FC0EFF06EC5CF18608FC281E6FD905A"/>
+        <sequence taxon="Sequence4" totalcount="16" value="ACA9F98F5008D022A4B825F52FB1A0CAAF30F1A100D61F805FF2EDD7F2860DBA05002AFA9F5EAF555505F87A5AF20CF9587FF7FA8784AFAE03F8D0CB38ED0FC97D9F7DFC86FFA1F8F0FD0FAF08786413A4AF101FAFD0EFE06EA5CF1CA18CC2A5E6CD925F"/>
+        <sequence taxon="Sequence5" totalcount="16" value="AE6A7D0B5208F12AA0E815FD10A050D0AC30C3A32806DF8A0FFAE5FBF0CA05080D0428F9DC502FF480FBFB70F9531CFA587F75DA0A8FB7A583C7E0CB28FF83855F5FB5F006FF99F0F5C0CB9720786A11D45FF01D0F00EFF05EC5FD9B50A7C041EAFD926D"/>
+        <sequence taxon="Sequence6" totalcount="16" value="AA6975AB5280F10AA0E815F527BC9A60AF30C1A1A805FF886FF3D9D53045C5A8F5002AF9DD5E0F55FA7BFFF0D5D35F09587F75D8C7AFA7A683CA500F285D9C457DAF7DFF02FF510094C90FA718586E30545F9005B7CAEFC05E85C05BA10CC2C5AAFD8A55"/>
+        <sequence taxon="Sequence7" totalcount="16" value="AE6A5D8B5202E50AA0E815FD2FAC00E0AA38F1A138FAFF48AFF359F7344AC5B00D002AFDDF5EAFF4755BFFD059D357C9587F55DA5F8FF5A68FCAA0CB2AFD8C45759FFDFF05BD55C0D5CC0FAF5A706A1DD46F991DBFCCAFC05E85FFABA50FC241EACF5255"/>
+        <sequence taxon="Sequence8" totalcount="16" value="8E5A7D8AB08BF10AA0E815FA0FBC9CE06F00F16128C6FF886F0FE5D7F045F5B805002AF9DF5A2FD4747BFFF0A9D31FCA587F7DF8F78FBFA50FD6DCCB20DD8F85FF5FFDDF063D50F095450FA51A78AE11E06F9BAF0F8AEFF55E0ACF8B6087F281E6CD965D"/>
+        <sequence taxon="Sequence9" totalcount="16" value="0E695FAB628FF122A0E005FE0FAC90A0AFF0F56100C6DF886FF0D5DF0346C5A81D802EF9DD5F1FD4707BFFF01AD31FF8587F45D8C7AFB5A680CAD0CF28F50F4AF5A3FFFCC6F151C095C50FA718506E01D4AFAADFBFC8EFC06E8ACF9A6D5CC241A6FF925E"/>
+        <sequence taxon="Sequence10" totalcount="16" value="6CFED9CF502A758E006A1A7F2F00DF500F78F3500F0ACFF1C75B05F0A0FFF6B0C0F4A7FDFF5F58A0FFFFBC9A56D0AAC990FCF5AE0C806B5FFFA7C2C40FFAC144F6D0F97C75FDA0DABCDF06D728F8A4F0CFFF5F243FE4AA500F22A06F65D0F7F2DF025254"/>
+        <sequence taxon="Sequence11" totalcount="16" value="5D7AFACC51655D0F03661AFF2FC0DF780F5873610C06CDF1C75B06D4A0CFFEB0C0F5A7FDFF6F50F5F0F5BC0995C0AA8990FFF5AE0CF4A81FFF07F20703F9CD45F6D5F9B0507DA05ABEDFF6C5AAF864F2CCBD9F242FEF7BD0CF25726F61D0FBD2DF021214"/>
+        <sequence taxon="Sequence12" totalcount="16" value="7D5EF94051E575AF03AA12FF5FCCDFF80F787FA00F05CF32C77B05F090CFF6F0F3F497FFFD572871FFBFBE51D6E0D28950F83AAE2094F71FFF07F20703F9CD46F6D0F5FCF9F5A0D6F0FCC6C718CA65F1CCBD9D242CE0FBDCCF27656F61E2DFF05F2210A4"/>
+        <sequence taxon="Sequence13" totalcount="16" value="D57FF9CC51A659AE035012B70FC0DF5C0F7053A10C0AFF01D67806F0A0C7F630C1F7A7FFC96FA050FFFFFFDA56D0518A5ADCF55E2C846F0FFEA4F2C700F9FEA6F65479FE51FCA0D67C5C0AFFA0F064DD0CBD99242FE4A7F8CF25AF6750F0FAF0FF2212F4"/>
+        <sequence taxon="Sequence14" totalcount="16" value="AF6EF9FE53267DAE0FEA12FF0FF0DFF80F7070610006CF3107FA2650A095FF0009F4A775FDEF0851FFBFACD59AD850AA93F0FD5E2C0C571FFFA7DACF03F1CD4AFAD4F93C71FDA00E3FDDC6F02CF8A5F2E5B05F2C0FE0DAD3FF06A9AF51D2F7F2C51210A5"/>
+        <sequence taxon="Sequence15" totalcount="16" value="A57E7952102A7DFEFFA502FF1FCA5F581F785F610C06CD30CFFB06E0A087FAF009F4AFF5FD2D3875FFBFF0599AD852A993F8A59A2CA5435FFF07F2CF00F18D06F6D4FAF075FD6415FFDCC6F7ACFAA7F1AF519F302FA0DBD0AE2462AF61D0F7FADD220255"/>
+    </data>
+
+    <!-- GT16 nuclear rates: AC AG AT CG CT GT -->
+    <!-- Prior: Dirichlet(1,2,1,1,2,1) — transitions AG and CT weighted 2x -->
+    <parameter id="nucRates" spec="beast.base.inference.parameter.RealParameter"
+               dimension="6" keys="AC AG AT CG CT GT" lower="0.0">
+        0.0097 0.0638 0.1485 0.2435 0.0725 0.462
+    </parameter>
+
+    <!-- GT16 genotype frequencies (16 values) -->
+    <!-- Prior: Dirichlet(3,...,3) — symmetric weakly informative -->
+    <parameter id="freqParameter" lower="0.0" upper="1.0" dimension="16">
+        0.0625
+    </parameter>
+
+    <!-- GT16 error model parameters -->
+    <!-- delta: allelic dropout rate, prior Beta(1,2) -->
+    <!-- epsilon: sequencing error rate, prior Beta(1,2) -->
+    <parameter id="error.delta" lower="0.0" upper="1.0"
+               spec="beast.base.inference.parameter.RealParameter" name="stateNode">0.1</parameter>
+    <parameter id="error.epsilon" lower="0.0" upper="1.0"
+               spec="beast.base.inference.parameter.RealParameter" name="stateNode">0.01</parameter>
+
+    <!-- GT16 substitution model -->
+    <input spec='lbdcoala.beast.evolution.substitutionmodel.GT16' id='gt16'>
+        <nucRates idref='nucRates'/>
+        <frequencies frequencies="@freqParameter" id="estimatedFreqs" spec="Frequencies"/>
+    </input>
+
+    <!-- Site model (no gamma rate variation for simplicity) -->
+    <input spec='SiteModel' id="siteModel" gammaCategoryCount='1'>
+        <substModel idref='gt16'/>
+    </input>
+
+    <!-- NucleotideDiploid16 datatype instance for the error model -->
+    <input id="datatype" spec="lbdcoala.beast.evolution.datatype.NucleotideDiploid16"/>
+
+    <!-- GT16 error model -->
+    <input spec='lbdcoala.beast.evolution.errormodel.GT16ErrorModel' id='errorModel'>
+        <delta idref='error.delta'/>
+        <epsilon idref='error.epsilon'/>
+        <datatype idref="datatype"/>
+    </input>
+
+    <!-- Tree likelihood with error model -->
+    <input spec='lbdcoala.beast.evolution.likelihood.TreeLikelihoodWithErrorFast'
+           id='treeLikelihood' useAmbiguities='true' useTipLikelihoods='true'>
+        <data idref='alignment'/>
+        <tree idref='tree'/>
+        <siteModel idref='siteModel'/>
+        <errorModel idref='errorModel'/>
+    </input>
+
+    <!-- Tree -->
+    <tree id='tree'/>
+    <tree spec='RandomTree' id='coalescentSimulator' initial='@tree' taxa='@alignment'>
+        <populationModel spec='ConstantPopulation'>
+            <popSize spec='beast.base.inference.parameter.RealParameter' value='1'/>
+        </populationModel>
+    </tree>
+
+    <run spec="MCMC" id="mcmc" chainLength="1000000" preBurnin="50000">
+        <init idref='coalescentSimulator'/>
+
+        <distribution spec='CompoundDistribution' id='posterior'>
+            <distribution id="prior" spec="CompoundDistribution">
+                <!-- Dirichlet(1,2,1,1,2,1) on nuclear rates (transitions weighted 2x) -->
+                <prior id="ratePrior" name="distribution" x="@nucRates">
+                    <distr spec="Dirichlet" alpha="1.0 2.0 1.0 1.0 2.0 1.0"/>
+                </prior>
+                <!-- Dirichlet(3,...,3) on 16 genotype frequencies -->
+                <prior id="frequenciesPrior" name="distribution" x="@freqParameter">
+                    <distr spec="Dirichlet" alpha="3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0 3.0"/>
+                </prior>
+                <!-- Beta(1,2) on ADO rate: slightly favours low dropout -->
+                <prior id='deltaPrior' name='distribution' x='@error.delta'>
+                    <Beta name="distr" alpha="1.0" beta="2.0"/>
+                </prior>
+                <!-- Beta(1,2) on sequencing error rate -->
+                <prior id='epsilonPrior' name='distribution' x='@error.epsilon'>
+                    <Beta name="distr" alpha="1.0" beta="2.0"/>
+                </prior>
+            </distribution>
+            <distribution id='likelihood' idref="treeLikelihood"/>
+        </distribution>
+
+        <!-- Operators -->
+        <operator id='nucRateExchanger' spec='DeltaExchangeOperator' weight="2" delta="0.01">
+            <parameter idref="nucRates"/>
+        </operator>
+        <operator id="freqExchanger" spec="DeltaExchangeOperator" weight="2" delta="0.01">
+            <parameter idref="freqParameter"/>
+        </operator>
+        <operator id='deltaScaler'   spec='ScaleOperator' scaleFactor='0.5' weight='1' parameter='@error.delta'/>
+        <operator id='epsilonScaler' spec='ScaleOperator' scaleFactor='0.5' weight='1' parameter='@error.epsilon'/>
+        <operator id='treeScaler'    spec='ScaleOperator' scaleFactor="0.5" weight="1" tree="@tree"/>
+        <operator id='subtreeSlide'  spec='SubtreeSlide'  weight="5" gaussian="true" size="1.0" tree="@tree"/>
+        <operator id='uniform'       spec='beast.base.evolution.operator.Uniform' weight="10" tree="@tree"/>
+        <operator id='narrow'        spec='Exchange'      isNarrow='true'  weight="1" tree="@tree"/>
+        <operator id='wide'          spec='Exchange'      isNarrow='false' weight="1" tree="@tree"/>
+        <operator id='wilsonBalding' spec='WilsonBalding' weight="1" tree="@tree"/>
+
+        <!-- Loggers -->
+        <logger logEvery="10000" fileName="test_GT16_error.$(seed).log">
+            <log idref="treeLikelihood"/>
+            <log idref='nucRates'/>
+            <log idref='error.delta'/>
+            <log idref='error.epsilon'/>
+            <log spec='beast.base.evolution.tree.TreeHeightLogger' tree='@tree'/>
+        </logger>
+        <logger logEvery="10000" fileName="test_GT16_error.$(seed).trees">
+            <log idref="tree"/>
+        </logger>
+        <logger logEvery="10000">
+            <log idref="treeLikelihood"/>
+            <log idref='nucRates'/>
+            <log idref='error.delta'/>
+            <log idref='error.epsilon'/>
+        </logger>
+    </run>
+
+</beast>
