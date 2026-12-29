@@ -3,7 +3,7 @@
   "title": "lbdcoala:  Limit Birth-Death coalescent for one population. (BEAST2 package)",
   "creators": [{"name": "Crespo, Fausto F.", "affiliation": "Independent Researcher", "orcid": "0000-0002-4677-5472"}],
   "license": "LGPL-2.1",
-  "keywords": ["BEAST2", "coalescent", "reversible-jump MCMC", "cancer evolution", "single-cell sequencing"],
+  "keywords": ["BEAST2", "coalescent", "cancer evolution", "single-cell sequencing"],
   "related_identifiers": [
     {"identifier": "10.5281/zenodo.25571287", "relation": "isSupplementTo", "resource_type": "publication-preprint"},
   ]
